@@ -374,6 +374,39 @@ body::before {
   gap: 12px;
 }
 .panel-head { display: flex; justify-content: space-between; align-items: center; }
+.panel-head-r { display: flex; align-items: center; gap: 8px; }
+.eye-btn {
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  color: var(--dim);
+  width: 30px; height: 26px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .14s, border-color .14s;
+  padding: 0;
+}
+.eye-btn:hover { color: var(--text); }
+.eye-btn svg { width: 16px; height: 16px; }
+.eye-btn .ic-closed { display: none; }
+.eye-btn.on { color: #f5c842; border-color: rgba(245,200,66,.45); }
+.eye-btn.on .ic-open { display: none; }
+.eye-btn.on .ic-closed { display: block; }
+.item-row .eye-btn { width: 26px; height: 24px; background: transparent; border-color: transparent; }
+.item-row .eye-btn.on { border-color: rgba(245,200,66,.35); }
+.add-row .eye-btn { height: auto; width: 38px; flex: 0 0 38px; border-radius: 9px; }
+.add-row .add-input { min-width: 0; }
+.add-row .add-btn { flex-shrink: 0; }
+/* ซ่อนข้อความ: เบลอจนอ่านไม่ออก แต่ยังพิมพ์/แก้ไขได้ */
+.masked {
+  color: transparent !important;
+  text-shadow: 0 0 9px rgba(255,255,255,.75);
+  caret-color: var(--text);
+  -webkit-text-security: disc;
+}
+.masked::placeholder { color: var(--dim); text-shadow: none; }
+.masked::selection { color: transparent; background: rgba(255,255,255,.15); }
 .panel-lbl {
   font-size: .7rem;
   font-weight: 700;
@@ -771,7 +804,9 @@ body::before {
       <div class="panel">
         <div class="panel-head">
           <span class="panel-lbl">รายการในวงล้อ</span>
-          <span class="badge" id="cnt">0</span>
+          <div class="panel-head-r">
+            <span class="badge" id="cnt">0</span>
+          </div>
         </div>
         <div class="scroll-list" id="itemsList"></div>
         <div class="add-row">
@@ -783,6 +818,7 @@ body::before {
             maxlength="150"
             autocomplete="off"
           >
+          <button class="eye-btn" id="newEyeBtn" type="button" title="ซ่อนข้อความที่กำลังพิมพ์ (รายการใหม่จะถูกซ่อนด้วย)"><svg class="ic-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
           <button class="add-btn" id="addBtn">+ เพิ่ม</button>
         </div>
       </div>
@@ -975,7 +1011,7 @@ function addCat() {
   const cid = uid(), sid = uid();
   const num = categories.length + 1;
   categories.push({ id: cid, name: `หมวดที่ ${num}`, subs: [{ id: sid, name: 'ย่อย 1', items: [] }] });
-  activeCatId = cid; activeSubId = sid; items = [];
+  activeCatId = cid; activeSubId = sid; items = getActiveSub().items;
   renderCats(); renderSubs(); renderItems(); draw(); autoSave();
   requestAnimationFrame(() => {
     const el = document.querySelector(`[data-catid="${cid}"]`);
@@ -1015,7 +1051,7 @@ function addSub() {
   const sid = uid();
   const num = cat.subs.length + 1;
   cat.subs.push({ id: sid, name: `ย่อย ${num}`, items: [] });
-  activeSubId = sid; items = [];
+  activeSubId = sid; items = getActiveSub().items;
   renderSubs(); renderItems(); draw(); autoSave();
   requestAnimationFrame(() => {
     const el = document.querySelector(`[data-subid="${sid}"]`);
@@ -1129,6 +1165,15 @@ function updateCatLabel() {
   if (label) label.textContent = cat.name + (cat.subs.length > 1 ? ' › ' + sub.name : '');
 }
 
+// ─── Hidden flags (ต่อรายการ) ───────────────────────────────────────────────────
+const EYE_SVG = '<svg class="ic-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="ic-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function hiddenFlags() {
+  const sub = getActiveSub();
+  if (!Array.isArray(sub.hidden)) sub.hidden = [];
+  return sub.hidden;
+}
+function isHidden(i) { return !!hiddenFlags()[i]; }
+
 // ─── Render: items ────────────────────────────────────────────────────────────
 function renderItems() {
   const cnt = document.getElementById('cnt');
@@ -1143,7 +1188,8 @@ function renderItems() {
   itemsList.innerHTML = items.map((item, i) => `
     <div class="item-row">
       <div class="dot" style="background:${SEG_COLORS[i % SEG_COLORS.length]}"></div>
-      <input class="item-input" value="${esc(item)}" data-i="${i}" maxlength="150" placeholder="พิมพ์รายการ…" autocomplete="off">
+      <input class="item-input${isHidden(i) ? ' masked' : ''}" value="${esc(item)}" data-i="${i}" maxlength="150" placeholder="พิมพ์รายการ…" autocomplete="off">
+      <button class="eye-btn${isHidden(i) ? ' on' : ''}" type="button" data-i="${i}" title="${isHidden(i) ? 'แสดงข้อความ' : 'ซ่อนข้อความ'}">${EYE_SVG}</button>
     </div>
   `).join('');
 
@@ -1153,12 +1199,23 @@ function renderItems() {
       draw(); autoSave();
     });
   });
+  itemsList.querySelectorAll('.eye-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = +btn.dataset.i, h = hiddenFlags();
+      h[i] = !h[i];
+      btn.classList.toggle('on', h[i]);
+      btn.title = h[i] ? 'แสดงข้อความ' : 'ซ่อนข้อความ';
+      btn.previousElementSibling.classList.toggle('masked', h[i]);
+      draw(); autoSave();
+    });
+  });
 }
 
 function addItem() {
   const v = newItemEl.value.trim();
   if (!v) { newItemEl.focus(); return; }
   items.push(v);
+  hiddenFlags()[items.length - 1] = newItemEl.classList.contains('masked');
   newItemEl.value = '';
   renderItems(); draw(); autoSave();
   itemsList.scrollTop = itemsList.scrollHeight;
@@ -1194,7 +1251,7 @@ function draw() {
     wctx.fillStyle = g; wctx.fill();
     wctx.strokeStyle = 'rgba(10,8,24,.75)'; wctx.lineWidth = 1.5; wctx.stroke();
 
-    drawSegText(items[i], mid, n);
+    drawSegText(isHidden(i) ? '?' : items[i], mid, n);
   }
 
   // Rim
@@ -1358,6 +1415,16 @@ const spinBtn   = document.getElementById('spinBtn');
 const addBtn    = document.getElementById('addBtn');
 const newItemEl = document.getElementById('newItem');
 const itemsList = document.getElementById('itemsList');
+
+// ─── Eye toggle ช่องพิมพ์รายการใหม่ ───────────────────────────────────────────
+const newEyeBtn = document.getElementById('newEyeBtn');
+newEyeBtn.addEventListener('click', () => {
+  const on = !newEyeBtn.classList.contains('on');
+  newEyeBtn.classList.toggle('on', on);
+  newItemEl.classList.toggle('masked', on);
+  newEyeBtn.title = on ? 'แสดงข้อความที่กำลังพิมพ์' : 'ซ่อนข้อความที่กำลังพิมพ์ (รายการใหม่จะถูกซ่อนด้วย)';
+  newItemEl.focus();
+});
 const overlay   = document.getElementById('overlay');
 
 spinBtn.addEventListener('click', spin);
